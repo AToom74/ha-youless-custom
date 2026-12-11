@@ -32,17 +32,13 @@ without conflict.
 Enter the host / IP address of the device. If a password is set in the YouLess web
 interface, fill in the password (leave username empty — the LS120 uses a password only).
 Set an initial poll interval; you can change it later via **Configure** on the integration.
+If the address or password of the device changes, use **Reconfigure** on the integration; it
+only accepts the same physical device (checked on its MAC address).
 
 > Do not set the interval extremely low: the device uses a short HTTP timeout and refreshes
 > power roughly once per second, with gas/water far slower. The default of 10 seconds is a
 > sensible starting point.
 
-## Changelog
+## Releases
 
-### 1.1.0
-- Sensors now live under 5 separate devices (Power / Delivery / Gas / Water / Extra)
-  instead of a single device, matching the built-in `youless` integration's layout.
-  Existing entities keep their entity ID (unique IDs are unchanged), so history and
-  statistics are not affected. After updating and reloading the integration, the old
-  single device entry will be left with no entities — you can remove it manually via
-  **Settings → Devices & services → Devices**.
+See the [releases page](https://github.com/AToom74/ha-youless-custom/releases) for what changed per version.
