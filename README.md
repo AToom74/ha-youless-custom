@@ -42,3 +42,13 @@ only accepts the same physical device (checked on its MAC address).
 ## Releases
 
 See the [releases page](https://github.com/AToom74/ha-youless-custom/releases) for what changed per version.
+
+## Development
+
+Tests run against the newest Home Assistant that `pytest-homeassistant-custom-component`
+supports (it needs Python 3.14 or newer):
+
+```bash
+pip install -r requirements_test.txt
+pytest
+```
