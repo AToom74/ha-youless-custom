@@ -17,8 +17,7 @@ without conflict.
   (power usage, energy high/low/total, delivery high/low, gas, water, S0 extra,
   and per-phase values where available).
 - Sensors are grouped into up to 5 devices — **Power**, **Delivery**, **Gas**,
-  **Water**, **Extra** — the same layout as the built-in `youless` integration,
-  instead of one device holding every sensor.
+  **Water**, **Extra** — the same layout as the built-in `youless` integration.
 
 ## Installation (HACS custom repository)
 
