@@ -1,0 +1,4 @@
+# Unpinned on purpose: the plugin pins the matching Home Assistant release, so CI
+# always tests against the newest one it supports.
+pytest-homeassistant-custom-component
+youless-api>=2.2.0

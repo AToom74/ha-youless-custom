@@ -5,6 +5,9 @@ on:
     paths:
       - "custom_components/**"
       - "hacs.json"
+      - "tests/**"
+      - "requirements_test.txt"
+      - "pytest.ini"
       - ".github/workflows/validate.yml"
   workflow_dispatch:
   schedule:
@@ -26,3 +29,18 @@ jobs:
       - uses: hacs/action@main
         with:
           category: integration
+
+  tests:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # pytest-homeassistant-custom-component follows the newest Home Assistant and
+      # raises its minimum Python with it; raise this when the install step says so.
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: requirements_test.txt
+      - run: pip install -r requirements_test.txt
+      - run: pytest
