@@ -16,8 +16,8 @@ without conflict.
 - Sensors are created only for the meters your device actually exposes
   (power usage, energy high/low/total, delivery high/low, gas, water, S0 extra,
   and per-phase values where available).
-- Sensors are grouped into up to 5 devices — **Power**, **Delivery**, **Gas**,
-  **Water**, **Extra** — the same layout as the built-in `youless` integration.
+- Sensors are grouped into up to 5 devices (**Power**, **Delivery**, **Gas**,
+  **Water**, **Extra**). The same as the built-in `youless` integration.
 
 ## Installation (HACS custom repository)
 
@@ -29,7 +29,7 @@ without conflict.
 ## Configuration
 
 Enter the host / IP address of the device. If a password is set in the YouLess web
-interface, fill in the password (leave username empty — the LS120 uses a password only).
+interface, fill in the password (leave username empty. The LS120 uses a password only).
 Set an initial poll interval; you can change it later via **Configure** on the integration.
 If the address or password of the device changes, use **Reconfigure** on the integration; it
 only accepts the same physical device (checked on its MAC address).
