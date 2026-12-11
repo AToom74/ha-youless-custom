@@ -20,15 +20,25 @@
           "username": "Username",
           "password": "Password"
         }
+      },
+      "reauth_confirm": {
+        "title": "Re-authenticate YouLess",
+        "description": "The YouLess device rejected the stored password. Enter the current password.",
+        "data": {
+          "username": "Username",
+          "password": "Password"
+        }
       }
     },
     "error": {
-      "cannot_connect": "Failed to connect. Check the IP address and, if a password is set on the device, the password."
+      "cannot_connect": "Failed to connect. Check the IP address.",
+      "invalid_auth": "The device rejected the username or password."
     },
     "abort": {
       "already_configured": "This YouLess device is already configured.",
       "wrong_device": "This is a different YouLess device than the one that was set up.",
-      "reconfigure_successful": "The device was updated."
+      "reconfigure_successful": "The device was updated.",
+      "reauth_successful": "Re-authentication was successful."
     }
   },
   "options": {

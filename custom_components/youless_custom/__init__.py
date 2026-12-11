@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import requests
+
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
@@ -20,7 +22,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: YoulessConfigEntry) -> b
     # (if a password is set) to log in. Run it in the executor.
     try:
         await hass.async_add_executor_job(device.initialize)
-    except Exception as err:  # noqa: BLE001 - library raises bare requests errors
+    except requests.exceptions.RequestException as err:
         raise ConfigEntryNotReady(
             f"Unable to reach YouLess at {entry.data[CONF_HOST]}: {err}"
         ) from err

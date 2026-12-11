@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
+import requests
 import voluptuous as vol
 
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult, OptionsFlow
@@ -21,17 +23,24 @@ from .const import (
     MAX_SCAN_INTERVAL,
     MIN_SCAN_INTERVAL,
 )
-from .coordinator import YoulessConfigEntry, build_device
+from .coordinator import YoulessConfigEntry, build_device, is_unauthorized
 
 _INTERVAL_SELECTOR = vol.All(
     vol.Coerce(int), vol.Range(min=MIN_SCAN_INTERVAL, max=MAX_SCAN_INTERVAL)
 )
 
 
+class InvalidAuth(Exception):
+    """The device rejected the password."""
+
+
 async def _test_connection(hass: HomeAssistant, data: dict[str, Any]) -> str | None:
     """Attempt a connection and return the device MAC (unique id)."""
     device = build_device(data)
     await hass.async_add_executor_job(device.initialize)
+    # initialize() does not fail on a wrong password (see is_unauthorized).
+    if await hass.async_add_executor_job(is_unauthorized, data):
+        raise InvalidAuth
     return getattr(device, "mac_address", None)
 
 
@@ -49,7 +58,9 @@ class YoulessConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             try:
                 mac = await _test_connection(self.hass, user_input)
-            except Exception:  # noqa: BLE001 - library raises bare requests errors
+            except InvalidAuth:
+                errors["base"] = "invalid_auth"
+            except requests.exceptions.RequestException:
                 errors["base"] = "cannot_connect"
             else:
                 if mac:
@@ -94,7 +105,9 @@ class YoulessConfigFlow(ConfigFlow, domain=DOMAIN):
             data = {**entry.data, **user_input}
             try:
                 mac = await _test_connection(self.hass, data)
-            except Exception:  # noqa: BLE001 - library raises bare requests errors
+            except InvalidAuth:
+                errors["base"] = "invalid_auth"
+            except requests.exceptions.RequestException:
                 errors["base"] = "cannot_connect"
             else:
                 if mac:
@@ -114,6 +127,47 @@ class YoulessConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_show_form(
             step_id="reconfigure",
             data_schema=self.add_suggested_values_to_schema(schema, entry.data),
+            errors=errors,
+        )
+
+    async def async_step_reauth(
+        self, entry_data: Mapping[str, Any]
+    ) -> ConfigFlowResult:
+        """Start re-authentication when the device rejects the password."""
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Ask for a new password."""
+        entry = self._get_reauth_entry()
+        errors: dict[str, str] = {}
+
+        if user_input is not None:
+            data = {**entry.data, **user_input}
+            try:
+                mac = await _test_connection(self.hass, data)
+            except InvalidAuth:
+                errors["base"] = "invalid_auth"
+            except requests.exceptions.RequestException:
+                errors["base"] = "cannot_connect"
+            else:
+                if mac:
+                    await self.async_set_unique_id(mac)
+                    self._abort_if_unique_id_mismatch(reason="wrong_device")
+                return self.async_update_reload_and_abort(entry, data=data)
+
+        schema = vol.Schema(
+            {
+                vol.Optional(CONF_USERNAME, default=""): str,
+                vol.Required(CONF_PASSWORD): str,
+            }
+        )
+        return self.async_show_form(
+            step_id="reauth_confirm",
+            data_schema=self.add_suggested_values_to_schema(
+                schema, {CONF_USERNAME: entry.data.get(CONF_USERNAME, "")}
+            ),
             errors=errors,
         )
 

@@ -34,6 +34,7 @@ interface, fill in the password (leave username empty — the LS120 uses a passw
 Set an initial poll interval; you can change it later via **Configure** on the integration.
 If the address or password of the device changes, use **Reconfigure** on the integration; it
 only accepts the same physical device (checked on its MAC address).
+If the device starts rejecting the password, Home Assistant asks for the new one (re-authentication).
 
 > Do not set the interval extremely low: the device uses a short HTTP timeout and refreshes
 > power roughly once per second, with gas/water far slower. The default of 10 seconds is a
