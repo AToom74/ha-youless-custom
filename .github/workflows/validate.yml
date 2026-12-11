@@ -37,7 +37,7 @@ jobs:
       - uses: actions/checkout@v7
       # pytest-homeassistant-custom-component follows the newest Home Assistant and
       # raises its minimum Python with it; raise this when the install step says so.
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
           cache: pip
