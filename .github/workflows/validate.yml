@@ -2,6 +2,11 @@ name: Validate
 
 on:
   pull_request:
+    paths:
+      - "custom_components/**"
+      - "hacs.json"
+      - ".github/workflows/validate.yml"
+  workflow_dispatch:
   schedule:
     - cron: "0 0 1 * *"
 
