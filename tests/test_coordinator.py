@@ -109,7 +109,7 @@ async def test_programming_errors_are_not_swallowed(hass):
 
 
 @pytest.mark.parametrize(
-    ("status", "expected"), [(401, True), (200, False), (500, False)]
+    ("status", "expected"), [(401, True), (403, True), (200, False), (404, False), (500, False)]
 )
 def test_is_unauthorized_checks_the_status_code(monkeypatch, status, expected):
     calls = {}

@@ -42,9 +42,9 @@ def build_device(data: Mapping[str, Any]) -> YoulessAPI:
 
 
 def is_unauthorized(data: Mapping[str, Any]) -> bool:
-    """Return True if the device answers 401 for the configured credentials.
+    """Return True if the device refuses the configured credentials (HTTP 401 or 403).
 
-    youless_api swallows HTTP 401: it neither raises nor reports it (a wrong
+    youless_api swallows these errors: they neither raise nor get reported (a wrong
     password makes ``initialize`` assume an LS110 and leaves the data cache
     empty), so authentication is checked with a direct request to ``/d``.
     Blocking: run it in the executor. An unreachable device is not an
@@ -56,7 +56,8 @@ def is_unauthorized(data: Mapping[str, Any]) -> bool:
         response = requests.get(f"http://{data[CONF_HOST]}/d", auth=auth, timeout=5)
     except requests.exceptions.RequestException:
         return False
-    return response.status_code == 401
+    # A password-protected YouLess answers 403 Forbidden; 401 is accepted too.
+    return response.status_code in (401, 403)
 
 
 class YoulessCoordinator(DataUpdateCoordinator[None]):
