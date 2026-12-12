@@ -2,6 +2,8 @@
 
 from unittest.mock import MagicMock, patch
 
+import requests
+
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from homeassistant import config_entries
@@ -54,7 +56,7 @@ async def test_user_flow_creates_entry(hass: HomeAssistant) -> None:
 
 
 async def test_user_flow_cannot_connect(hass: HomeAssistant) -> None:
-    with _patch_device(error=Exception("boom")):
+    with _patch_device(error=requests.exceptions.ConnectionError("boom")):
         result = await hass.config_entries.flow.async_init(
             DOMAIN, context={"source": config_entries.SOURCE_USER}
         )
@@ -82,7 +84,7 @@ async def test_reconfigure_updates_host(hass: HomeAssistant) -> None:
 
 async def test_reconfigure_cannot_connect_keeps_entry(hass: HomeAssistant) -> None:
     entry = _entry(hass)
-    with _patch_device(error=Exception("boom")):
+    with _patch_device(error=requests.exceptions.ConnectionError("boom")):
         result = await entry.start_reconfigure_flow(hass)
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"], {"host": "2.2.2.2", "username": "", "password": ""}

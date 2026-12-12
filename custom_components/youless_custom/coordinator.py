@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Any, Mapping
 
+import requests
 from youless_api import YoulessAPI
 
 from homeassistant.config_entries import ConfigEntry
@@ -73,13 +74,18 @@ class YoulessCoordinator(DataUpdateCoordinator[None]):
         """Refresh the device data in the executor (the library is blocking)."""
         try:
             await self.hass.async_add_executor_job(self.device.update)
-        except Exception as err:  # noqa: BLE001 - library raises bare requests errors
+        except requests.exceptions.RequestException as err:
             raise UpdateFailed(f"Error communicating with YouLess: {err}") from err
 
-        # The library swallows HTTP 401/errors and leaves the cache empty.
-        # Surface that as a failed update so the entities go unavailable
-        # instead of silently reporting nothing.
-        if self.device.current_power_usage is None and self.device.model is None:
+        # The library swallows HTTP errors (a wrong password included) and
+        # leaves its cache empty; the property then raises TypeError instead of
+        # returning None. Surface that as a failed update so the entities go
+        # unavailable instead of silently reporting nothing.
+        try:
+            usage = self.device.current_power_usage
+        except TypeError:
+            usage = None
+        if usage is None:
             raise UpdateFailed(
                 "No data received from YouLess "
                 "(wrong password, or device unreachable?)"

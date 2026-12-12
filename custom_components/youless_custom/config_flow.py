@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+import requests
 import voluptuous as vol
 
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult, OptionsFlow
@@ -49,7 +50,7 @@ class YoulessConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             try:
                 mac = await _test_connection(self.hass, user_input)
-            except Exception:  # noqa: BLE001 - library raises bare requests errors
+            except requests.exceptions.RequestException:
                 errors["base"] = "cannot_connect"
             else:
                 if mac:
@@ -94,7 +95,7 @@ class YoulessConfigFlow(ConfigFlow, domain=DOMAIN):
             data = {**entry.data, **user_input}
             try:
                 mac = await _test_connection(self.hass, data)
-            except Exception:  # noqa: BLE001 - library raises bare requests errors
+            except requests.exceptions.RequestException:
                 errors["base"] = "cannot_connect"
             else:
                 if mac:
