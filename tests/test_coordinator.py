@@ -108,36 +108,52 @@ async def test_programming_errors_are_not_swallowed(hass):
         await _coordinator(hass, device)._async_update_data()
 
 
-@pytest.mark.parametrize(
-    ("status", "expected"), [(401, True), (403, True), (200, False), (404, False), (500, False)]
-)
-def test_is_unauthorized_checks_the_status_code(monkeypatch, status, expected):
-    calls = {}
+def _fake_get(monkeypatch, answers):
+    """Patch requests.get: answers maps a path to a status code or an exception."""
+    calls = []
 
     def fake_get(url, auth, timeout):
-        calls.update(url=url, auth=auth)
-        return SimpleNamespace(status_code=status)
+        path = url.split("://", 1)[1].split("/", 1)[1]
+        calls.append((f"/{path}", auth))
+        answer = answers[f"/{path}"]
+        if isinstance(answer, Exception):
+            raise answer
+        return SimpleNamespace(status_code=answer)
 
     monkeypatch.setattr(coord.requests, "get", fake_get)
-    assert coord.is_unauthorized({"host": "1.2.3.4", "password": "pw"}) is expected
-    assert calls == {"url": "http://1.2.3.4/d", "auth": ("", "pw")}
+    return calls
 
 
-def test_is_unauthorized_without_password_sends_no_auth(monkeypatch):
-    seen = {}
+@pytest.mark.parametrize("status", [401, 403])
+def test_refused_data_endpoint_is_unauthorized(monkeypatch, status):
+    calls = _fake_get(monkeypatch, {"/e": status})
+    assert coord.is_unauthorized({"host": "1.2.3.4", "password": "pw"}) is True
+    assert calls == [("/e", ("", "pw"))]
 
-    def fake_get(url, auth, timeout):
-        seen["auth"] = auth
-        return SimpleNamespace(status_code=401)
 
-    monkeypatch.setattr(coord.requests, "get", fake_get)
+def test_accepted_data_endpoint_is_authorized(monkeypatch):
+    calls = _fake_get(monkeypatch, {"/e": 200})
+    assert coord.is_unauthorized({"host": "1.2.3.4", "password": "pw"}) is False
+    assert [path for path, _ in calls] == ["/e"]
+
+
+def test_ls110_falls_back_to_the_a_endpoint(monkeypatch):
+    calls = _fake_get(monkeypatch, {"/e": 404, "/a?f=j": 403})
+    assert coord.is_unauthorized({"host": "1.2.3.4", "password": "pw"}) is True
+    assert [path for path, _ in calls] == ["/e", "/a?f=j"]
+
+
+def test_no_endpoint_found_is_not_an_auth_failure(monkeypatch):
+    _fake_get(monkeypatch, {"/e": 404, "/a?f=j": 500})
+    assert coord.is_unauthorized({"host": "1.2.3.4"}) is False
+
+
+def test_without_password_no_auth_is_sent(monkeypatch):
+    calls = _fake_get(monkeypatch, {"/e": 403})
     assert coord.is_unauthorized({"host": "1.2.3.4"}) is True
-    assert seen["auth"] is None
+    assert calls[0][1] is None
 
 
 def test_unreachable_device_is_not_an_auth_failure(monkeypatch):
-    def fake_get(url, auth, timeout):
-        raise requests.exceptions.ConnectTimeout()
-
-    monkeypatch.setattr(coord.requests, "get", fake_get)
+    _fake_get(monkeypatch, {"/e": requests.exceptions.ConnectTimeout()})
     assert coord.is_unauthorized({"host": "1.2.3.4"}) is False

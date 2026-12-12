@@ -41,23 +41,34 @@ def build_device(data: Mapping[str, Any]) -> YoulessAPI:
     return YoulessAPI(data[CONF_HOST], username, password)
 
 
-def is_unauthorized(data: Mapping[str, Any]) -> bool:
-    """Return True if the device refuses the configured credentials (HTTP 401 or 403).
+# Data endpoints in the order youless_api tries them: LS120 (/e), then LS110 (/a).
+_AUTH_PROBE_PATHS = ("/e", "/a?f=j")
 
-    youless_api swallows these errors: they neither raise nor get reported (a wrong
-    password makes ``initialize`` assume an LS110 and leaves the data cache
-    empty), so authentication is checked with a direct request to ``/d``.
-    Blocking: run it in the executor. An unreachable device is not an
-    authentication failure and returns False.
+
+def is_unauthorized(data: Mapping[str, Any]) -> bool:
+    """Return True if the device refuses the configured credentials.
+
+    A password-protected YouLess answers its data endpoints with 403 (or 401)
+    but keeps ``/d`` open, and youless_api swallows these errors: a wrong
+    password makes ``initialize`` assume a model and leaves the data cache
+    empty. So the data endpoint is requested directly. Blocking: run it in the
+    executor. An unreachable device is not an authentication failure.
     """
     password = data.get(CONF_PASSWORD) or None
     auth = ((data.get(CONF_USERNAME) or ""), password) if password else None
-    try:
-        response = requests.get(f"http://{data[CONF_HOST]}/d", auth=auth, timeout=5)
-    except requests.exceptions.RequestException:
-        return False
-    # A password-protected YouLess answers 403 Forbidden; 401 is accepted too.
-    return response.status_code in (401, 403)
+    for path in _AUTH_PROBE_PATHS:
+        try:
+            response = requests.get(
+                f"http://{data[CONF_HOST]}{path}", auth=auth, timeout=5
+            )
+        except requests.exceptions.RequestException:
+            return False
+        if response.status_code in (401, 403):
+            return True
+        if response.status_code < 400:
+            return False
+        # 404 etc.: this model has no such endpoint, try the next one.
+    return False
 
 
 class YoulessCoordinator(DataUpdateCoordinator[None]):
