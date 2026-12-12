@@ -1,6 +1,9 @@
 """Config flow: setup and reconfigure."""
 
+from contextlib import contextmanager
 from unittest.mock import MagicMock, patch
+
+import requests
 
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -19,11 +22,16 @@ def _device(mac=MAC, error=None):
     return device
 
 
-def _patch_device(**kwargs):
-    return patch(
+@contextmanager
+def _patch_device(unauthorized=False, **kwargs):
+    with patch(
         "custom_components.youless_custom.config_flow.build_device",
         return_value=_device(**kwargs),
-    )
+    ), patch(
+        "custom_components.youless_custom.config_flow.is_unauthorized",
+        return_value=unauthorized,
+    ):
+        yield
 
 
 def _entry(hass: HomeAssistant) -> MockConfigEntry:
@@ -54,7 +62,7 @@ async def test_user_flow_creates_entry(hass: HomeAssistant) -> None:
 
 
 async def test_user_flow_cannot_connect(hass: HomeAssistant) -> None:
-    with _patch_device(error=Exception("boom")):
+    with _patch_device(error=requests.exceptions.ConnectionError("boom")):
         result = await hass.config_entries.flow.async_init(
             DOMAIN, context={"source": config_entries.SOURCE_USER}
         )
@@ -82,7 +90,7 @@ async def test_reconfigure_updates_host(hass: HomeAssistant) -> None:
 
 async def test_reconfigure_cannot_connect_keeps_entry(hass: HomeAssistant) -> None:
     entry = _entry(hass)
-    with _patch_device(error=Exception("boom")):
+    with _patch_device(error=requests.exceptions.ConnectionError("boom")):
         result = await entry.start_reconfigure_flow(hass)
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"], {"host": "2.2.2.2", "username": "", "password": ""}
@@ -102,3 +110,57 @@ async def test_reconfigure_rejects_a_different_device(hass: HomeAssistant) -> No
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "wrong_device"
     assert entry.data["host"] == "1.1.1.1"
+
+
+async def test_user_flow_wrong_password(hass: HomeAssistant) -> None:
+    with _patch_device(unauthorized=True):
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": config_entries.SOURCE_USER}
+        )
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"host": "1.2.3.4", "password": "bad"}
+        )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "invalid_auth"}
+
+
+async def test_reauth_updates_password(hass: HomeAssistant) -> None:
+    entry = _entry(hass)
+    with _patch_device(), patch(
+        "custom_components.youless_custom.async_setup_entry", return_value=True
+    ):
+        result = await entry.start_reauth_flow(hass)
+        assert result["type"] is FlowResultType.FORM
+        assert result["step_id"] == "reauth_confirm"
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"username": "", "password": "new"}
+        )
+        await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reauth_successful"
+    assert entry.data["password"] == "new"
+    assert entry.data["host"] == "1.1.1.1"  # untouched
+
+
+async def test_reauth_wrong_password_keeps_entry(hass: HomeAssistant) -> None:
+    entry = _entry(hass)
+    with _patch_device(unauthorized=True):
+        result = await entry.start_reauth_flow(hass)
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"username": "", "password": "bad"}
+        )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "invalid_auth"}
+    assert entry.data["password"] == ""
+
+
+async def test_reauth_rejects_a_different_device(hass: HomeAssistant) -> None:
+    entry = _entry(hass)
+    with _patch_device(mac="11:22:33:44:55:66"):
+        result = await entry.start_reauth_flow(hass)
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"username": "", "password": "new"}
+        )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "wrong_device"
+    assert entry.data["password"] == ""

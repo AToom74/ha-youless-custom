@@ -5,10 +5,12 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Any, Mapping
 
+import requests
 from youless_api import YoulessAPI
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .const import (
@@ -37,6 +39,36 @@ def build_device(data: Mapping[str, Any]) -> YoulessAPI:
     password = data.get(CONF_PASSWORD) or None
     username = (data.get(CONF_USERNAME) or "") if password else None
     return YoulessAPI(data[CONF_HOST], username, password)
+
+
+# Data endpoints in the order youless_api tries them: LS120 (/e), then LS110 (/a).
+_AUTH_PROBE_PATHS = ("/e", "/a?f=j")
+
+
+def is_unauthorized(data: Mapping[str, Any]) -> bool:
+    """Return True if the device refuses the configured credentials.
+
+    A password-protected YouLess answers its data endpoints with 403 (or 401)
+    but keeps ``/d`` open, and youless_api swallows these errors: a wrong
+    password makes ``initialize`` assume a model and leaves the data cache
+    empty. So the data endpoint is requested directly. Blocking: run it in the
+    executor. An unreachable device is not an authentication failure.
+    """
+    password = data.get(CONF_PASSWORD) or None
+    auth = ((data.get(CONF_USERNAME) or ""), password) if password else None
+    for path in _AUTH_PROBE_PATHS:
+        try:
+            response = requests.get(
+                f"http://{data[CONF_HOST]}{path}", auth=auth, timeout=5
+            )
+        except requests.exceptions.RequestException:
+            return False
+        if response.status_code in (401, 403):
+            return True
+        if response.status_code < 400:
+            return False
+        # 404 etc.: this model has no such endpoint, try the next one.
+    return False
 
 
 class YoulessCoordinator(DataUpdateCoordinator[None]):
@@ -73,14 +105,20 @@ class YoulessCoordinator(DataUpdateCoordinator[None]):
         """Refresh the device data in the executor (the library is blocking)."""
         try:
             await self.hass.async_add_executor_job(self.device.update)
-        except Exception as err:  # noqa: BLE001 - library raises bare requests errors
+        except requests.exceptions.RequestException as err:
             raise UpdateFailed(f"Error communicating with YouLess: {err}") from err
 
-        # The library swallows HTTP 401/errors and leaves the cache empty.
-        # Surface that as a failed update so the entities go unavailable
-        # instead of silently reporting nothing.
-        if self.device.current_power_usage is None and self.device.model is None:
-            raise UpdateFailed(
-                "No data received from YouLess "
-                "(wrong password, or device unreachable?)"
-            )
+        # The library swallows HTTP 401/errors and leaves its cache empty; the
+        # property then raises TypeError instead of returning None.
+        try:
+            usage = self.device.current_power_usage
+        except TypeError:
+            usage = None
+        if usage is not None:
+            return
+
+        if await self.hass.async_add_executor_job(
+            is_unauthorized, self.config_entry.data
+        ):
+            raise ConfigEntryAuthFailed("YouLess rejected the password")
+        raise UpdateFailed("No data received from YouLess")
