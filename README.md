@@ -3,8 +3,7 @@
 # YouLess (custom) — Home Assistant integration
 
 A custom Home Assistant integration for the YouLess energy monitor (LS110 / LS120),
-built because the built-in `youless` integration does not let you set a **poll interval**
-or a **device password**.
+built because the built-in `youless` integration does not let you set a **poll interval**.
 
 Uses its own domain (`youless_custom`), so it runs alongside the built-in integration
 without conflict.
@@ -12,7 +11,7 @@ without conflict.
 ## Features
 
 - Configurable poll interval (set at setup, changeable afterwards via **Configure**).
-- Optional username / password for password-protected YouLess devices.
+- Optional username / password fields (see the note under Configuration: not supported on current firmware).
 - Sensors are created only for the meters your device actually exposes
   (power usage, energy high/low/total, delivery high/low, gas, water, S0 extra,
   and per-phase values where available).
@@ -28,11 +27,17 @@ without conflict.
 
 ## Configuration
 
-Enter the host / IP address of the device. If a password is set in the YouLess web
-interface, fill in the password (leave username empty. The LS120 uses a password only).
+Enter the host / IP address of the device. Leave username and password empty.
 Set an initial poll interval; you can change it later via **Configure** on the integration.
 If the address or password of the device changes, use **Reconfigure** on the integration; it
 only accepts the same physical device (checked on its MAC address).
+
+> **Password-protected devices are not supported on current firmware.** An LS120 with
+> firmware 1.6.0-EL and a password set answers its data endpoints with 403: it ignores HTTP
+> Basic authentication, which is all `youless_api` sends, and expects a login via
+> `/L?w=<password>` with a session cookie. Without a working login the integration gets no data.
+> Remove the password in the YouLess web interface. The username and password fields stay
+> available for devices where Basic authentication still works (not verified).
 
 > Do not set the interval extremely low: the device uses a short HTTP timeout and refreshes
 > power roughly once per second, with gas/water far slower. The default of 10 seconds is a
