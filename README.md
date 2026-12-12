@@ -11,7 +11,6 @@ without conflict.
 ## Features
 
 - Configurable poll interval (set at setup, changeable afterwards via **Configure**).
-- Optional username / password fields (see the note under Configuration: not supported on current firmware).
 - Sensors are created only for the meters your device actually exposes
   (power usage, energy high/low/total, delivery high/low, gas, water, S0 extra,
   and per-phase values where available).
@@ -29,15 +28,14 @@ without conflict.
 
 Enter the host / IP address of the device. Leave username and password empty.
 Set an initial poll interval; you can change it later via **Configure** on the integration.
-If the address or password of the device changes, use **Reconfigure** on the integration; it
+If the address of the device changes, use **Reconfigure** on the integration; it
 only accepts the same physical device (checked on its MAC address).
 
 > **Password-protected devices are not supported on current firmware.** An LS120 with
 > firmware 1.6.0-EL and a password set answers its data endpoints with 403: it ignores HTTP
 > Basic authentication, which is all `youless_api` sends, and expects a login via
 > `/L?w=<password>` with a session cookie. Without a working login the integration gets no data.
-> Remove the password in the YouLess web interface. The username and password fields stay
-> available for devices where Basic authentication still works (not verified).
+> Remove the password in the YouLess web interface.
 
 > Do not set the interval extremely low: the device uses a short HTTP timeout and refreshes
 > power roughly once per second, with gas/water far slower. The default of 10 seconds is a
