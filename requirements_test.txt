@@ -2,3 +2,6 @@
 # always tests against the newest one it supports.
 pytest-homeassistant-custom-component
 youless-api>=2.2.0
+# The plugin patches habluetooth.util.recover_adapter, which habluetooth 10 removed.
+# Drop this line once the plugin no longer patches it.
+habluetooth<10
